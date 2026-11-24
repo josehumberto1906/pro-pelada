@@ -1,45 +1,90 @@
-# ⚽ Gestão 4ssss | Management Pro
+# Pro-Pelada (Gestão 4ssss)
 
-O **Gestão 4ssss** é uma aplicação web completa, desenvolvida para modernizar e profissionalizar a gestão de partidas de futebol amador (a famosa "pelada"). 
-O sistema permite gerir o plantel de jogadores e realizar sorteios inteligentes com um clique, apresentando uma interface de nível empresarial baseada em dashboards modernos.
+Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio de times com fila de espera e rotação (quem perde sai), controle financeiro e artilharia.
 
-## ✨ Funcionalidades
+<!-- PREENCHER (Etapa 1): problema, público-alvo e proposta de valor em 3 a 5 linhas. -->
 
-- **Arquitetura SPA (Single Page Application):** Navegação fluida entre ecrãs (Visão Geral, Sorteio, Financeiro) sem recarregamento da página.
-- **Gestão do Plantel:** Cadastro de novos jogadores com definição obrigatória de posição (Goleiro, Zagueiro, Lateral, Volante, Meio-Campo, Atacante).
-- **Listagem em Tempo Real:** Visualização dinâmica dos jogadores confirmados para a partida.
-- **Cartão Vermelho (Exclusão):** Remoção de jogadores da base de dados através de modais interativos de confirmação.
-- **Sorteio Inteligente com "IA":** Algoritmo de divisão de equipas (Time A e Time B) que identifica automaticamente os Goleiros, distribuindo-os uniformemente e equilibrando o restante dos jogadores de linha.
+## Stack
 
-## 🛠️ Tecnologias e Bibliotecas (Stack)
+| Camada | Tecnologia |
+|---|---|
+| Front-end | HTML, CSS e JavaScript do navegador, com Navigo (rotas SPA), axios, SweetAlert2 e canvas-confetti |
+| API | Node.js + Express |
+| Banco de dados | PostgreSQL 15, acessado pelo Prisma 5 |
+| Execução | Docker Compose (3 serviços) + nginx servindo o front e repassando `/api/` para a API |
 
-O projeto foi construído utilizando uma arquitetura moderna, dividida em microserviços e totalmente containerizada, aplicando as melhores bibliotecas do mercado:
+## Como executar
 
-### Front-end (Interface e Interação)
-- **HTML5, CSS3 & Vanilla JavaScript**
-- **Navigo (Router):** Responsável pelo roteamento no lado do cliente (Client-side routing), garantindo a navegação no formato Single Page Application.
-- **Axios:** Biblioteca de requisições HTTP baseada em *Promises*, substituindo o fetch nativo para uma comunicação mais limpa e robusta com a API.
-- **SweetAlert2:** Substituição dos alertas nativos do navegador por modais altamente responsivos, elegantes e personalizáveis.
-- **Canvas-Confetti:** Micro-biblioteca gráfica para gerar *feedback* visual imersivo (efeito de festa) após o processamento do sorteio das equipas.
+Pré-requisitos: Docker Desktop (ou Docker Engine com Compose).
 
-### Back-end & Base de Dados
-- **Node.js:** Ambiente de execução JavaScript no servidor.
-- **Express.js (Framework):** Criação da API RESTful e gestão das rotas de *backend*.
-- **PostgreSQL:** Sistema de Gestão de Base de Dados Relacional (SGBDR).
-- **Prisma ORM:** *Object-Relational Mapper* utilizado para modelagem da base de dados (`schema.prisma`), migrações automáticas e consultas seguras sem necessidade de escrever SQL cru.
+```bash
+git clone <URL-DO-REPOSITORIO>
+cd pro-pelada
 
-### Infraestrutura & DevOps
-- **Docker:** Criação de contentores isolados para cada serviço.
-- **Docker Compose:** Orquestração simultânea dos serviços (App Node, BD Postgres e Servidor Web).
-- **Nginx:** Servidor Web e Proxy Reverso de alta performance, responsável por servir os ficheiros estáticos e encaminhar (proxy pass) as chamadas da API para o contentor Node.js.
+# 1. Crie o arquivo de configuração e troque a senha
+cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .env
 
-## 🚀 Como correr o projeto localmente
+# 2. Suba tudo (as tabelas são criadas automaticamente ao iniciar a API)
+docker compose up -d --build
+```
 
-### Pré-requisitos
-- Ter o [Docker](https://www.docker.com/) e o Docker Compose instalados.
+Acesse:
 
-### Passos de Instalação
+- Aplicação: http://localhost:8080
+- Verificação da API: http://localhost:8080/api/health (deve responder `{"status":"ok"}`)
 
-1. Clone este repositório:
-   ```bash
-   git clone [https://github.com/josehumberto1906/pro-pelada.git](https://github.com/josehumberto1906/pro-pelada.git)
+Para parar: `docker compose down`. Para apagar também os dados do banco: `docker compose down -v`.
+
+## Variáveis de ambiente
+
+| Variável | Para que serve |
+|---|---|
+| `POSTGRES_USER` | Usuário do banco |
+| `POSTGRES_PASSWORD` | Senha do banco |
+| `POSTGRES_DB` | Nome do banco |
+
+O `DATABASE_URL` da API é montado pelo `compose.yaml` a partir dessas três variáveis. O arquivo `.env` não é versionado; use `.env.example` como modelo.
+
+## Endpoints da API
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/health` | Verifica a API e a conexão com o banco |
+| GET | `/api/jogadores` | Lista jogadores |
+| POST | `/api/jogadores` | Cria jogador (`nome`, `posicao`) |
+| DELETE | `/api/jogadores/:id` | Remove jogador |
+| GET / POST | `/api/partidas` | Lista / cria partidas |
+| GET / POST | `/api/pagamentos` | Lista / registra pagamentos |
+| POST | `/api/estatisticas` | Registra desempenho de um jogador numa partida |
+| GET | `/api/artilharia` | Top 10 de gols e assistências |
+
+Erros seguem o formato `{ "erro": "mensagem" }`, com status 400 (dados inválidos), 404 (não encontrado) ou 500.
+
+## Estrutura
+
+```
+pro-pelada/
+├─ backend/            # API Express + Prisma (Dockerfile, prisma/schema.prisma, server.js)
+├─ frontend/           # index.html, style.css, app.js
+├─ nginx.conf          # serve o front e faz proxy de /api/ para a API
+├─ compose.yaml
+├─ .env.example
+└─ README.md
+```
+
+## Decisões técnicas
+
+- **Front sem framework (Etapa 2):** o DOM, os eventos e o HTTP ficam visíveis. A navegação usa Navigo, e o estado do sorteio fica em um único objeto, salvo no `localStorage` para sobreviver a um F5.
+- **nginx como porta única:** o front chama caminhos relativos (`/api/...`), então não é preciso CORS e só a porta 8080 é publicada.
+- **PostgreSQL com volume Docker:** os dados sobrevivem a reinícios dos contêineres.
+- **Prisma:** o schema define as quatro tabelas (jogadores, partidas, pagamentos, estatísticas), com exclusão em cascata a partir do jogador e da partida.
+- **Validação no servidor:** nome e posição de jogador, números em pagamentos e partidas; erros do banco são traduzidos para 400 ou 404.
+- **Texto do usuário escapado** antes de entrar no HTML, para evitar injeção de código pela tela.
+
+## Limitações conhecidas
+
+- Sem autenticação: qualquer pessoa com acesso à aplicação altera os dados.
+- Sem testes automatizados ainda.
+- As tabelas são criadas com `prisma db push`, e não por migrações versionadas.
+
+<!-- PREENCHER nas próximas etapas: pesquisa de bibliotecas e frameworks, protótipo (link do Figma), plano de negócios. -->

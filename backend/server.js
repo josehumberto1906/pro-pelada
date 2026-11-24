@@ -1,146 +1,135 @@
+require('dotenv').config();
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
-const { PrismaPg } = require('@prisma/adapter-pg');
-const { Pool } = require('pg');
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient();
 
 const app = express();
-const PORT = 3000;
-
-app.use((req, res, next) => {
-    res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
-    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    if (req.method === 'OPTIONS') {
-        return res.sendStatus(200);
-    }
-    next();
-});
-
+const PORT = process.env.PORT || 3000;
 app.use(express.json());
 
-// ==========================================
-// ROTAS DE JOGADORES (O Plantel)
-// ==========================================
+const POSICOES = ['Goleiro', 'Zagueiro', 'Lateral', 'Volante', 'Meio-Campo', 'Atacante'];
+const erro = (res, status, msg) => res.status(status).json({ erro: msg });
 
-// Rota GET - Listar jogadores
-app.get('/api/jogadores', async (req, res) => {
-    try {
-        const jogadores = await prisma.jogador.findMany();
-        res.json(jogadores);
-    } catch (error) {
-        res.status(500).json({ erro: "Erro ao buscar jogadores", detalhes: error.message });
-    }
-});
+function tratar(res, error, msg) {
+  if (error.code === 'P2025') return erro(res, 404, 'Registro não encontrado');
+  if (error.code === 'P2003') return erro(res, 400, 'Jogador ou partida inexistente');
+  console.error(error);
+  return erro(res, 500, msg);
+}
 
-// Rota POST - Criar jogador
-app.post('/api/jogadores', async (req, res) => {
-    try {
-        const { nome, posicao } = req.body;
-        const novoJogador = await prisma.jogador.create({
-            data: { nome, posicao }
-        });
-        res.status(201).json(novoJogador);
-    } catch (error) {
-        res.status(500).json({ erro: "Erro ao criar jogador", detalhes: error.message });
-    }
-});
-
-// Rota DELETE - Remover jogador
-app.delete('/api/jogadores/:id', async (req, res) => {
-    try {
-        const id = parseInt(req.params.id);
-        await prisma.jogador.delete({
-            where: { id: id }
-        });
-        res.status(200).json({ mensagem: "Jogador expulso de campo!" });
-    } catch (error) {
-        res.status(500).json({ erro: "Erro ao remover jogador", detalhes: error.message });
-    }
-});
-
-// ==========================================
-// ROTAS DE PARTIDAS (O Jogo da Semana)
-// ==========================================
-
-// Criar uma nova partida
-app.post('/api/partidas', async (req, res) => {
+app.get(['/health', '/api/health'], async (req, res) => {
   try {
-    const { custoTotal, status } = req.body;
-    const partida = await prisma.partida.create({
-      data: { custoTotal, status }
-    });
-    res.status(201).json(partida);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao criar partida no Gestão 4ssss' });
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok' });
+  } catch (e) {
+    res.status(503).json({ status: 'erro' });
   }
 });
 
-// Listar todas as partidas
+// ---------- JOGADORES ----------
+app.get('/api/jogadores', async (req, res) => {
+  try {
+    res.json(await prisma.jogador.findMany({ orderBy: { nome: 'asc' } }));
+  } catch (e) { tratar(res, e, 'Erro ao buscar jogadores'); }
+});
+
+app.post('/api/jogadores', async (req, res) => {
+  const nome = String(req.body.nome || '').trim();
+  const { posicao } = req.body;
+  if (!nome) return erro(res, 400, 'Nome é obrigatório');
+  if (!POSICOES.includes(posicao)) return erro(res, 400, 'Posição inválida');
+  try {
+    res.status(201).json(await prisma.jogador.create({ data: { nome, posicao } }));
+  } catch (e) { tratar(res, e, 'Erro ao criar jogador'); }
+});
+
+app.delete('/api/jogadores/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (Number.isNaN(id)) return erro(res, 400, 'ID inválido');
+  try {
+    await prisma.jogador.delete({ where: { id } });
+    res.json({ mensagem: 'Jogador removido' });
+  } catch (e) { tratar(res, e, 'Erro ao remover jogador'); }
+});
+
+// ---------- PARTIDAS ----------
 app.get('/api/partidas', async (req, res) => {
   try {
-    const partidas = await prisma.partida.findMany();
-    res.json(partidas);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar partidas' });
-  }
+    res.json(await prisma.partida.findMany({ orderBy: { data: 'desc' } }));
+  } catch (e) { tratar(res, e, 'Erro ao buscar partidas'); }
 });
 
-// ==========================================
-// ROTAS FINANCEIRAS (Pagamentos)
-// ==========================================
+app.post('/api/partidas', async (req, res) => {
+  const custoTotal = parseFloat(req.body.custoTotal);
+  if (Number.isNaN(custoTotal)) return erro(res, 400, 'Custo total inválido');
+  try {
+    const data = { custoTotal };
+    if (req.body.status) data.status = req.body.status;
+    res.status(201).json(await prisma.partida.create({ data }));
+  } catch (e) { tratar(res, e, 'Erro ao criar partida'); }
+});
 
-// Registar o pagamento de um jogador
+// ---------- PAGAMENTOS ----------
+app.get('/api/pagamentos', async (req, res) => {
+  try {
+    res.json(await prisma.pagamento.findMany({
+      include: { jogador: true, partida: true },
+      orderBy: { id: 'desc' }
+    }));
+  } catch (e) { tratar(res, e, 'Erro ao buscar pagamentos'); }
+});
+
 app.post('/api/pagamentos', async (req, res) => {
+  const valor = parseFloat(req.body.valor);
+  const jogadorId = parseInt(req.body.jogadorId);
+  const partidaId = parseInt(req.body.partidaId);
+  if ([valor, jogadorId, partidaId].some(Number.isNaN)) return erro(res, 400, 'Dados inválidos');
   try {
-    const { valor, metodo, status, jogadorId, partidaId } = req.body;
-    
-    const pagamento = await prisma.pagamento.create({
-      data: { 
-        valor: parseFloat(valor), 
-        metodo, 
-        status, 
-        jogadorId: parseInt(jogadorId), 
-        partidaId: parseInt(partidaId) 
-      }
-    });
-    res.status(201).json(pagamento);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao registar pagamento' });
-  }
+    const { metodo, status } = req.body;
+    res.status(201).json(await prisma.pagamento.create({
+      data: { valor, metodo, status, jogadorId, partidaId }
+    }));
+  } catch (e) { tratar(res, e, 'Erro ao registrar pagamento'); }
 });
 
-// ==========================================
-// ROTAS DE ESTATÍSTICAS (Golos e Cartões)
-// ==========================================
-
-// Registar desempenho de um jogador numa partida
+// ---------- ESTATÍSTICAS ----------
 app.post('/api/estatisticas', async (req, res) => {
+  const jogadorId = parseInt(req.body.jogadorId);
+  const partidaId = parseInt(req.body.partidaId);
+  if (Number.isNaN(jogadorId) || Number.isNaN(partidaId)) return erro(res, 400, 'Dados inválidos');
   try {
-    const { gols, assistencias, cartoesAmarelos, cartaoVermelho, jogadorId, partidaId } = req.body;
-    
-    const estatistica = await prisma.estatistica.create({
+    res.status(201).json(await prisma.estatistica.create({
       data: {
-        gols: parseInt(gols || 0),
-        assistencias: parseInt(assistencias || 0),
-        cartoesAmarelos: parseInt(cartoesAmarelos || 0),
-        cartaoVermelho: Boolean(cartaoVermelho),
-        jogadorId: parseInt(jogadorId),
-        partidaId: parseInt(partidaId)
+        gols: parseInt(req.body.gols) || 0,
+        assistencias: parseInt(req.body.assistencias) || 0,
+        cartoesAmarelos: parseInt(req.body.cartoesAmarelos) || 0,
+        cartaoVermelho: Boolean(req.body.cartaoVermelho),
+        jogadorId, partidaId
       }
-    });
-    res.status(201).json(estatistica);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao registar estatísticas' });
-  }
+    }));
+  } catch (e) { tratar(res, e, 'Erro ao registrar estatísticas'); }
 });
 
-// ==========================================
-// INICIALIZAÇÃO DO SERVIDOR
-// ==========================================
-app.listen(PORT, () => {
-    console.log(`Servidor do Gestão 4ssss rodando na porta ${PORT}`);
+app.get('/api/artilharia', async (req, res) => {
+  try {
+    const ranking = await prisma.estatistica.groupBy({
+      by: ['jogadorId'],
+      _sum: { gols: true, assistencias: true },
+      orderBy: { _sum: { gols: 'desc' } },
+      take: 10
+    });
+    const jogadores = await prisma.jogador.findMany({
+      where: { id: { in: ranking.map(r => r.jogadorId) } }
+    });
+    const nomes = new Map(jogadores.map(j => [j.id, j.nome]));
+    res.json(ranking.map(r => ({
+      jogadorId: r.jogadorId,
+      nome: nomes.get(r.jogadorId),
+      gols: r._sum.gols || 0,
+      assistencias: r._sum.assistencias || 0
+    })));
+  } catch (e) { tratar(res, e, 'Erro ao buscar artilharia'); }
 });
+
+app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
