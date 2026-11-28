@@ -71,11 +71,16 @@ function rotacionarTimes(timePerdedor, filaDeEspera, tamanhoIdeal) {
 async function sortearTimes() {
   try {
     const { data: elenco } = await api.get('/jogadores');
-    const { listaGoleiros, listaLinha } = separarElenco(elenco);
-    const T = ESTADO_PELADA.jogadoresPorTime;
+    const { listaGoleiros, listaLinha } = separarElenco(elenco.filter((j) => j.presente)); // só quem está presente hoje
+    const T = parseInt(document.getElementById('tamanhoTime')?.value, 10);
+    if (!Number.isInteger(T) || T < 1 || T > 11) {
+      Swal.fire('Atenção', 'Informe quantos jogadores de linha cada time terá (de 1 a 11).', 'warning');
+      return;
+    }
+    ESTADO_PELADA.jogadoresPorTime = T; // a rotação também usa este tamanho
 
     if (listaLinha.length < T * 2) {
-      Swal.fire('Calma aí!', `Precisa de pelo menos ${T * 2} jogadores de linha para fechar os dois times.`, 'warning');
+      Swal.fire('Calma aí!', `Precisa de pelo menos ${T * 2} jogadores de linha presentes para fechar os dois times.`, 'warning');
       return;
     }
 
@@ -174,10 +179,16 @@ function telaPartidas() {
     </div>
 
     <div class="card">
-      <h3>Confirmados</h3>
+      <div class="sorteio-header">
+        <h3>Presentes hoje: <span id="contadorPresentes">...</span></h3>
+        <div>
+          <button data-acao="todos-presentes" style="padding:6px 10px; cursor:pointer;">Marcar todos</button>
+          <button data-acao="todos-ausentes" style="padding:6px 10px; cursor:pointer; margin-left:6px;">Desmarcar todos</button>
+        </div>
+      </div>
       <table>
-        <thead><tr><th>Nome do Craque</th><th>Posição</th><th style="text-align:center;">Ação</th></tr></thead>
-        <tbody id="listaJogadores"><tr><td colspan="3" style="text-align:center; color:#888;">Carregando jogadores...</td></tr></tbody>
+        <thead><tr><th style="text-align:center;">Presente</th><th>Nome do Craque</th><th>Posição</th><th style="text-align:center;">Ação</th></tr></thead>
+        <tbody id="listaJogadores"><tr><td colspan="4" style="text-align:center; color:#888;">Carregando jogadores...</td></tr></tbody>
       </table>
     </div>
 
@@ -185,6 +196,9 @@ function telaPartidas() {
       <div class="sorteio-header">
         <h3>Times da Noite</h3>
         <div>
+          <label style="margin-right:8px; font-size:14px;">Jogadores de linha por time:
+            <input type="number" id="tamanhoTime" min="1" max="11" step="1" value="${ESTADO_PELADA.jogadoresPorTime}" style="width:60px; padding:6px;">
+          </label>
           <button class="btn-primary" data-acao="sortear">🎲 Sortear Times</button>
           <button data-acao="limpar" style="margin-left:8px; padding:8px 12px; cursor:pointer;">Limpar</button>
         </div>
@@ -204,17 +218,20 @@ async function carregarPlantel() {
     tbody.innerHTML = jogadores.length
       ? jogadores.map((j) => `
           <tr>
+            <td style="text-align:center;"><input type="checkbox" data-acao="presenca" data-id="${j.id}" ${j.presente ? 'checked' : ''}></td>
             <td><strong>${esc(j.nome)}</strong></td>
             <td><span style="background:#e9ecef; padding:4px 8px; border-radius:4px; font-size:12px; color:#555;">${esc(j.posicao)}</span></td>
             <td style="text-align:center;">
               <button data-acao="excluir" data-id="${j.id}" style="background:#dc3545; color:#fff; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">Excluir</button>
             </td>
           </tr>`).join('')
-      : '<tr><td colspan="3" style="text-align:center; color:#888;">Nenhum jogador cadastrado.</td></tr>';
+      : '<tr><td colspan="4" style="text-align:center; color:#888;">Nenhum jogador cadastrado.</td></tr>';
+    const cont = document.getElementById('contadorPresentes');
+    if (cont) cont.textContent = `${jogadores.filter((j) => j.presente).length} de ${jogadores.length}`;
   } catch (err) {
     console.error('Erro ao carregar plantel:', err);
     const tbody = document.getElementById('listaJogadores');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#dc3545;">Não foi possível carregar os jogadores. Tente recarregar a página.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#dc3545;">Não foi possível carregar os jogadores. Tente recarregar a página.</td></tr>';
   }
 }
 
@@ -397,7 +414,31 @@ appContent.addEventListener('click', (e) => {
   else if (acao === 'limpar') limparTimes();
   else if (acao === 'venceu') registrarVitoria(Number(idx));
   else if (acao === 'excluir') removerJogador(Number(id));
+  else if (acao === 'todos-presentes') marcarTodos(true);
+  else if (acao === 'todos-ausentes') marcarTodos(false);
 });
+
+// Marca ou desmarca a presença de um jogador (fica salvo no banco)
+appContent.addEventListener('change', async (e) => {
+  const box = e.target.closest('[data-acao="presenca"]');
+  if (!box) return;
+  try {
+    await api.patch('/jogadores/' + box.dataset.id, { presente: box.checked });
+    carregarPlantel(); // atualiza o contador
+  } catch (err) {
+    box.checked = !box.checked;
+    Swal.fire('Erro', msgErro(err, 'Não foi possível atualizar a presença.'), 'error');
+  }
+});
+
+async function marcarTodos(valor) {
+  try {
+    await api.patch('/jogadores', { presente: valor });
+    carregarPlantel();
+  } catch (err) {
+    Swal.fire('Erro', msgErro(err, 'Não foi possível atualizar a presença.'), 'error');
+  }
+}
 
 appContent.addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -43,6 +43,23 @@ app.post('/api/jogadores', async (req, res) => {
     res.status(201).json(await prisma.jogador.create({ data: { nome, posicao } }));
   } catch (e) { tratar(res, e, 'Erro ao criar jogador'); }
 });
+// Presença: marca ou desmarca um jogador
+app.patch('/api/jogadores/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (Number.isNaN(id) || typeof req.body.presente !== 'boolean') return erro(res, 400, 'Dados inválidos');
+  try {
+    res.json(await prisma.jogador.update({ where: { id }, data: { presente: req.body.presente } }));
+  } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
+});
+
+// Presença: marca ou desmarca todos
+app.patch('/api/jogadores', async (req, res) => {
+  if (typeof req.body.presente !== 'boolean') return erro(res, 400, 'Dados inválidos');
+  try {
+    const r = await prisma.jogador.updateMany({ data: { presente: req.body.presente } });
+    res.json({ atualizados: r.count });
+  } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
+});
 
 app.delete('/api/jogadores/:id', async (req, res) => {
   const id = parseInt(req.params.id);

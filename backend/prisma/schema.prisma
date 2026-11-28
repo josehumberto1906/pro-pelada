@@ -12,6 +12,7 @@ model Jogador {
   id           Int           @id @default(autoincrement())
   nome         String
   posicao      String
+  presente     Boolean       @default(true) // presente na pelada de hoje?
 
   // Um jogador tem vários pagamentos e estatísticas ao longo do tempo
   pagamentos   Pagamento[]
