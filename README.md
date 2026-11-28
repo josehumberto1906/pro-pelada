@@ -2,7 +2,12 @@
 
 Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio de times com fila de espera e rotação (quem perde sai), controle financeiro e artilharia.
 
-<!-- PREENCHER (Etapa 1): problema, público-alvo e proposta de valor em 3 a 5 linhas. -->
+## Problema e proposta de valor
+
+- **Problema:** o controle de pagamentos pelo WhatsApp é caótico, a divisão de times gera discussão por desequilíbrio e não existe histórico de estatísticas.
+- **Público-alvo:** organizadores e jogadores de peladas semanais, e administradores de ligas amadoras.
+- **Proposta de valor:** centralizar confirmação de presença, rateio financeiro e estatísticas de jogo em uma única plataforma.
+- **Diferencial planejado:** sorteio de times nivelados pelas notas dos jogadores e súmula ao vivo.
 
 ## Stack
 
@@ -18,7 +23,7 @@ Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio
 Pré-requisitos: Docker Desktop (ou Docker Engine com Compose).
 
 ```bash
-git clone <URL-DO-REPOSITORIO>
+git clone https://github.com/josehumberto1906/pro-pelada
 cd pro-pelada
 
 # 1. Crie o arquivo de configuração e troque a senha
@@ -87,4 +92,22 @@ pro-pelada/
 - Sem testes automatizados ainda.
 - As tabelas são criadas com `prisma db push`, e não por migrações versionadas.
 
-<!-- PREENCHER nas próximas etapas: pesquisa de bibliotecas e frameworks, protótipo (link do Figma), plano de negócios. -->
+## Escopo do MVP × documentação da Etapa 1
+
+| Funcionalidade (prioridade MoSCoW da Etapa 1) | Situação |
+|---|---|
+| Lista de jogadores e partidas (Deve) | Implementado |
+| Presença por dia: marcar quem joga hoje, sem apagar nem recadastrar (extra) | Implementado |
+| Sorteio de times com fila de espera e rotação, tamanho do time configurável (extra) | Implementado, com sorteio aleatório |
+| Financeiro: partidas e pagamentos (rateio) | Implementado |
+| Artilharia (ranking de gols e assistências) | Implementado, mas sem tela para registrar gols |
+| Placar da partida (Deve) | Pendente |
+| Login (Deve) | Pendente, previsto para a Etapa 4 |
+| Sorteio por notas dos jogadores (Deveria) | Pendente |
+| Súmula com autor dos gols (Deveria) | Parcial: a rota `/api/estatisticas` existe, falta a tela |
+| Integração Pix automática (Poderia) | Fora do escopo do MVP |
+
+## Documentação da Etapa 1
+
+- Protótipo navegável (Figma): (https://www.figma.com/design/tH9yOqHFS1knedYJpQbJMi/Sem-t%C3%ADtulo?node-id=0-1&p=f&t=bVqbFcUkkTvZfsvU-0)
+- Pesquisa tecnológica, identidade visual, Lean Canvas e funcionalidades: documento "Pró-Pelada: Documentação Completa do Projeto", entregue na Etapa 1.
