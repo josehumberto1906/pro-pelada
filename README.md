@@ -47,6 +47,7 @@ Para parar: `docker compose down`. Para apagar também os dados do banco: `docke
 | `POSTGRES_USER` | Usuário do banco |
 | `POSTGRES_PASSWORD` | Senha do banco |
 | `POSTGRES_DB` | Nome do banco |
+| `JWT_SECRET` | Chave que assina o login (texto longo e aleatório, mínimo de 16 caracteres) |
 
 O `DATABASE_URL` da API é montado pelo `compose.yaml` a partir dessas três variáveis. O arquivo `.env` não é versionado; use `.env.example` como modelo.
 
@@ -54,7 +55,15 @@ O `DATABASE_URL` da API é montado pelo `compose.yaml` a partir dessas três var
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/health` | Verifica a API e a conexão com o banco |
+| GET | `/health` | Verifica a API e a conexão com o banco (pública) |
+| POST | `/api/auth/cadastro` | Cria usuário (`nome`, `email`, `senha`) e devolve o token (pública) |
+| POST | `/api/auth/login` | Autentica (`email`, `senha`) e devolve o token (pública) |
+| GET | `/api/auth/me` | Dados do usuário logado |
+
+Todas as rotas abaixo exigem o cabeçalho `Authorization: Bearer <token>`.
+
+| Método | Rota | Descrição |
+|---|---|---|
 | GET | `/api/jogadores` | Lista jogadores |
 | POST | `/api/jogadores` | Cria jogador (`nome`, `posicao`) |
 | DELETE | `/api/jogadores/:id` | Remove jogador |
@@ -88,7 +97,8 @@ pro-pelada/
 
 ## Limitações conhecidas
 
-- Sem autenticação: qualquer pessoa com acesso à aplicação altera os dados.
+- Autenticação básica: o cadastro é aberto (qualquer pessoa que alcance a aplicação pode criar uma conta) e não há perfis de acesso nem limite de tentativas de login; isso fica para a Etapa 4.
+- Login com Google e recuperação de senha ainda não existem (os botões avisam "Em breve").
 - Sem testes automatizados ainda.
 - As tabelas são criadas com `prisma db push`, e não por migrações versionadas.
 
@@ -102,7 +112,7 @@ pro-pelada/
 | Financeiro: partidas e pagamentos (rateio) | Implementado |
 | Artilharia (ranking de gols e assistências) | Implementado, mas sem tela para registrar gols |
 | Placar da partida (Deve) | Pendente |
-| Login (Deve) | Pendente, previsto para a Etapa 4 |
+| Login (Deve) | Implementado com e-mail e senha (cadastro, login e sessão por JWT); login com Google e recuperação de senha pendentes |
 | Sorteio por notas dos jogadores (Deveria) | Pendente |
 | Súmula com autor dos gols (Deveria) | Parcial: a rota `/api/estatisticas` existe, falta a tela |
 | Integração Pix automática (Poderia) | Fora do escopo do MVP |

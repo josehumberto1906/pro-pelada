@@ -7,6 +7,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// 0. Usuários (quem acessa o sistema)
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  email     String   @unique
+  senhaHash String   // senha criptografada (bcrypt), nunca a senha em texto
+  criadoEm  DateTime @default(now())
+}
+
 // 1. Jogadores (o plantel)
 model Jogador {
   id           Int           @id @default(autoincrement())

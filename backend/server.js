@@ -1,11 +1,19 @@
 require('dotenv').config();
 const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
-
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET || JWT_SECRET.length < 16) {
+  console.error('Defina JWT_SECRET (mínimo de 16 caracteres) no arquivo .env');
+  process.exit(1);
+}
+
 app.use(express.json());
 
 const POSICOES = ['Goleiro', 'Zagueiro', 'Lateral', 'Volante', 'Meio-Campo', 'Atacante'];
@@ -18,6 +26,7 @@ function tratar(res, error, msg) {
   return erro(res, 500, msg);
 }
 
+// ---------- SAÚDE (pública) ----------
 app.get(['/health', '/api/health'], async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -25,6 +34,70 @@ app.get(['/health', '/api/health'], async (req, res) => {
   } catch (e) {
     res.status(503).json({ status: 'erro' });
   }
+});
+
+// ---------- AUTENTICAÇÃO (pública) ----------
+const gerarToken = (u) =>
+  jwt.sign({ nome: u.nome }, JWT_SECRET, { subject: String(u.id), expiresIn: '7d' });
+
+// usado para gastar o mesmo tempo quando o e-mail não existe
+const HASH_FALSO = bcrypt.hashSync('senha-falsa-para-igualar-o-tempo', 10);
+
+app.post('/api/auth/cadastro', async (req, res) => {
+  const nome = String(req.body.nome || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const senha = String(req.body.senha || '');
+
+  if (!nome) return erro(res, 400, 'Nome é obrigatório');
+  if (!/^\S+@\S+\.\S+$/.test(email)) return erro(res, 400, 'E-mail inválido');
+  if (senha.length < 8) return erro(res, 400, 'A senha deve ter pelo menos 8 caracteres');
+  if (senha.length > 72) return erro(res, 400, 'A senha deve ter no máximo 72 caracteres');
+
+  try {
+    const senhaHash = await bcrypt.hash(senha, 10);
+    const u = await prisma.usuario.create({ data: { nome, email, senhaHash } });
+    res.status(201).json({
+      token: gerarToken(u),
+      usuario: { id: u.id, nome: u.nome, email: u.email }
+    });
+  } catch (e) {
+    if (e.code === 'P2002') return erro(res, 409, 'Este e-mail já está cadastrado');
+    tratar(res, e, 'Erro ao cadastrar');
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const senha = String(req.body.senha || '');
+  if (!email || !senha) return erro(res, 400, 'Informe e-mail e senha');
+
+  try {
+    const u = await prisma.usuario.findUnique({ where: { email } });
+    const ok = await bcrypt.compare(senha, u ? u.senhaHash : HASH_FALSO);
+    if (!u || !ok) return erro(res, 401, 'E-mail ou senha incorretos');
+    res.json({
+      token: gerarToken(u),
+      usuario: { id: u.id, nome: u.nome, email: u.email }
+    });
+  } catch (e) { tratar(res, e, 'Erro ao entrar'); }
+});
+
+// ---------- DAQUI PARA BAIXO, TUDO EXIGE LOGIN ----------
+function exigirLogin(req, res, next) {
+  const cab = req.headers.authorization || '';
+  const token = cab.startsWith('Bearer ') ? cab.slice(7) : null;
+  if (!token) return erro(res, 401, 'Faça login para continuar');
+  try {
+    req.usuario = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch (e) {
+    return erro(res, 401, 'Sessão expirada. Entre novamente.');
+  }
+}
+app.use('/api', exigirLogin);
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({ id: Number(req.usuario.sub), nome: req.usuario.nome });
 });
 
 // ---------- JOGADORES ----------
@@ -43,14 +116,6 @@ app.post('/api/jogadores', async (req, res) => {
     res.status(201).json(await prisma.jogador.create({ data: { nome, posicao } }));
   } catch (e) { tratar(res, e, 'Erro ao criar jogador'); }
 });
-// Presença: marca ou desmarca um jogador
-app.patch('/api/jogadores/:id', async (req, res) => {
-  const id = parseInt(req.params.id);
-  if (Number.isNaN(id) || typeof req.body.presente !== 'boolean') return erro(res, 400, 'Dados inválidos');
-  try {
-    res.json(await prisma.jogador.update({ where: { id }, data: { presente: req.body.presente } }));
-  } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
-});
 
 // Presença: marca ou desmarca todos
 app.patch('/api/jogadores', async (req, res) => {
@@ -58,6 +123,15 @@ app.patch('/api/jogadores', async (req, res) => {
   try {
     const r = await prisma.jogador.updateMany({ data: { presente: req.body.presente } });
     res.json({ atualizados: r.count });
+  } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
+});
+
+// Presença: marca ou desmarca um jogador
+app.patch('/api/jogadores/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (Number.isNaN(id) || typeof req.body.presente !== 'boolean') return erro(res, 400, 'Dados inválidos');
+  try {
+    res.json(await prisma.jogador.update({ where: { id }, data: { presente: req.body.presente } }));
   } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
 });
 
@@ -137,10 +211,10 @@ app.get('/api/artilharia', async (req, res) => {
       take: 10
     });
     const jogadores = await prisma.jogador.findMany({
-      where: { id: { in: ranking.map(r => r.jogadorId) } }
+      where: { id: { in: ranking.map((r) => r.jogadorId) } }
     });
-    const nomes = new Map(jogadores.map(j => [j.id, j.nome]));
-    res.json(ranking.map(r => ({
+    const nomes = new Map(jogadores.map((j) => [j.id, j.nome]));
+    res.json(ranking.map((r) => ({
       jogadorId: r.jogadorId,
       nome: nomes.get(r.jogadorId),
       gols: r._sum.gols || 0,

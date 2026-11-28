@@ -5,6 +5,23 @@
 
 // ---------- CONFIGURAÇÃO ----------
 const api = axios.create({ baseURL: '/api' }); // caminho relativo: o nginx repassa para a API
+
+// ---------- SESSÃO (o token fica guardado no navegador) ----------
+const CHAVE_TOKEN = 'pelada-token';
+const getToken = () => { try { return localStorage.getItem(CHAVE_TOKEN); } catch (e) { return null; } };
+const setToken = (t) => { try { localStorage.setItem(CHAVE_TOKEN, t); } catch (e) { /* sem storage */ } };
+const limparToken = () => { try { localStorage.removeItem(CHAVE_TOKEN); } catch (e) { /* sem storage */ } };
+
+// Toda chamada à API leva o token; se a API disser que a sessão expirou, volta ao login
+api.interceptors.request.use((cfg) => {
+  const t = getToken();
+  if (t) cfg.headers.Authorization = 'Bearer ' + t;
+  return cfg;
+});
+api.interceptors.response.use((r) => r, (err) => {
+  if (err.response?.status === 401 && getToken()) sair();
+  return Promise.reject(err);
+});
 const appContent = document.getElementById('app-content');
 const router = new Navigo('/');
 
@@ -466,12 +483,182 @@ appContent.addEventListener('submit', async (e) => {
   }
 });
 
+// ---------- LOGIN ----------
+function sair() {
+  limparToken();
+  document.getElementById('btn-sair')?.remove();
+  router.navigate('/login');
+}
+
+// Coloca o botão "Sair" no menu lateral (uma vez só)
+function garantirBotaoSair() {
+  if (document.getElementById('btn-sair')) return;
+  const nav = document.querySelector('.sidebar nav');
+  if (!nav) return;
+  const a = document.createElement('a');
+  a.id = 'btn-sair';
+  a.href = '#';
+  a.className = 'menu-item';
+  a.textContent = '🚪 Sair';
+  a.addEventListener('click', (e) => { e.preventDefault(); sair(); });
+  nav.appendChild(a);
+}
+
+// Só deixa abrir a tela se houver login
+function protegida(tela) {
+  return (...args) => {
+    if (!getToken()) { router.navigate('/login'); return; }
+    document.getElementById('tela-login')?.remove();
+    garantirBotaoSair();
+    return tela(...args);
+  };
+}
+
+function telaLogin() {
+  if (getToken()) { router.navigate('/'); return; }
+  document.getElementById('tela-login')?.remove();
+
+  const el = document.createElement('div');
+  el.id = 'tela-login';
+  el.innerHTML = `
+    <style>
+      #tela-login { position:fixed; inset:0; z-index:1000; display:flex; background:#f4f4f5; font-family:Inter, system-ui, sans-serif; color:#1f2937; }
+      #tela-login [hidden] { display:none !important; }
+      #tela-login .lg-hero { flex:1; display:flex; flex-direction:column; justify-content:center; padding:48px; color:#fff;
+        background:linear-gradient(160deg, rgba(0,0,0,.80), rgba(27,94,32,.85)), #14301a; }
+      #tela-login .lg-hero h2 { font-size:34px; line-height:1.2; margin:0 0 14px; max-width:420px; }
+      #tela-login .lg-hero p { color:#c8f0cb; max-width:380px; margin:0; line-height:1.5; }
+      #tela-login .lg-painel { flex:1; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; }
+      #tela-login .lg-card { width:100%; max-width:380px; background:#fff; border-radius:12px; padding:32px; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+      #tela-login .lg-logo { width:44px; height:44px; margin:0 auto 12px; border-radius:50%; background:#e8f5e9; display:flex; align-items:center; justify-content:center; font-size:24px; }
+      #tela-login h1 { text-align:center; margin:0 0 4px; font-size:24px; }
+      #tela-login .lg-sub { text-align:center; margin:0 0 20px; font-size:13px; color:#6b7280; }
+      #tela-login label { display:block; font-size:12px; font-weight:600; margin:12px 0 6px; }
+      #tela-login input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #d1d5db; border-radius:6px; font-size:14px; background:#f9fafb; }
+      #tela-login input:focus, #tela-login button:focus-visible, #tela-login a:focus-visible { outline:2px solid #2E7D32; outline-offset:2px; }
+      #tela-login .lg-linha { display:flex; justify-content:space-between; align-items:baseline; }
+      #tela-login .lg-linha label { margin-bottom:6px; }
+      #tela-login a { color:#2E7D32; font-weight:600; font-size:12px; text-decoration:none; }
+      #tela-login a:hover { text-decoration:underline; }
+      #tela-login .lg-senha { position:relative; }
+      #tela-login .lg-senha input { padding-right:44px; }
+      #tela-login .lg-olho { position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:16px; padding:6px 8px; }
+      #tela-login .lg-erro { margin:12px 0 0; padding:8px 10px; border-radius:6px; background:#fdecea; color:#b3261e; font-size:13px; }
+      #tela-login .lg-primario { width:100%; margin-top:16px; padding:11px; border:none; border-radius:6px; background:#2E7D32; color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+      #tela-login .lg-primario:disabled { opacity:.6; cursor:wait; }
+      #tela-login .lg-ou { display:flex; align-items:center; gap:10px; margin:16px 0; color:#9ca3af; font-size:12px; }
+      #tela-login .lg-ou::before, #tela-login .lg-ou::after { content:''; flex:1; height:1px; background:#e5e7eb; }
+      #tela-login .lg-google { width:100%; padding:10px; border:1px solid #d1d5db; border-radius:6px; background:#fff; font-size:14px; font-weight:600; cursor:pointer; }
+      #tela-login .lg-troca { text-align:center; margin:18px 0 0; font-size:12px; color:#6b7280; }
+      @media (max-width:800px) { #tela-login .lg-hero { display:none; } }
+    </style>
+    <section class="lg-hero">
+      <h2>A gestão da sua pelada levada a sério</h2>
+      <p>Organize times, gerencie finanças e acompanhe estatísticas como um profissional.</p>
+    </section>
+    <section class="lg-painel">
+      <div class="lg-card">
+        <div class="lg-logo" aria-hidden="true">⚽</div>
+        <h1 id="lg-titulo">Bem-vindo</h1>
+        <p class="lg-sub" id="lg-sub">Entre na sua conta para continuar.</p>
+        <form id="lg-form" novalidate>
+          <div id="lg-campo-nome" hidden>
+            <label for="lg-nome">Nome</label>
+            <input id="lg-nome" type="text" autocomplete="name" placeholder="Seu nome">
+          </div>
+          <label for="lg-email">E-mail</label>
+          <input id="lg-email" type="email" autocomplete="email" placeholder="seu@email.com">
+          <div class="lg-linha">
+            <label for="lg-senha">Senha</label>
+            <a href="#" id="lg-esqueceu">Esqueceu a senha?</a>
+          </div>
+          <div class="lg-senha">
+            <input id="lg-senha" type="password" autocomplete="current-password" placeholder="••••••••">
+            <button type="button" class="lg-olho" id="lg-olho" aria-label="Mostrar senha">👁</button>
+          </div>
+          <p class="lg-erro" id="lg-erro" role="alert" hidden></p>
+          <button type="submit" class="lg-primario" id="lg-enviar">Entrar</button>
+        </form>
+        <div class="lg-ou"><span>ou</span></div>
+        <button type="button" class="lg-google" id="lg-google">Continuar com Google</button>
+        <p class="lg-troca"><span id="lg-troca-txt">Não tem uma conta?</span> <a href="#" id="lg-troca">Cadastre-se</a></p>
+      </div>
+    </section>`;
+  document.body.appendChild(el);
+
+  const $ = (s) => el.querySelector(s);
+  let modo = 'login';
+
+  function definirModo(m) {
+    modo = m;
+    const cad = m === 'cadastro';
+    $('#lg-campo-nome').hidden = !cad;
+    $('#lg-titulo').textContent = cad ? 'Criar conta' : 'Bem-vindo';
+    $('#lg-sub').textContent = cad ? 'Cadastre-se para começar.' : 'Entre na sua conta para continuar.';
+    $('#lg-enviar').textContent = cad ? 'Cadastrar' : 'Entrar';
+    $('#lg-troca-txt').textContent = cad ? 'Já tem uma conta?' : 'Não tem uma conta?';
+    $('#lg-troca').textContent = cad ? 'Entrar' : 'Cadastre-se';
+    $('#lg-senha').autocomplete = cad ? 'new-password' : 'current-password';
+    $('#lg-erro').hidden = true;
+  }
+
+  $('#lg-troca').addEventListener('click', (e) => {
+    e.preventDefault();
+    definirModo(modo === 'login' ? 'cadastro' : 'login');
+  });
+
+  $('#lg-olho').addEventListener('click', () => {
+    const campo = $('#lg-senha');
+    const mostrar = campo.type === 'password';
+    campo.type = mostrar ? 'text' : 'password';
+    $('#lg-olho').setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+  });
+
+  $('#lg-esqueceu').addEventListener('click', (e) => {
+    e.preventDefault();
+    Swal.fire('Em breve', 'A recuperação de senha ainda não está disponível. Fale com o administrador.', 'info');
+  });
+
+  $('#lg-google').addEventListener('click', () => {
+    Swal.fire('Em breve', 'O login com Google ainda não está disponível. Use e-mail e senha.', 'info');
+  });
+
+  $('#lg-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = $('#lg-nome').value.trim();
+    const email = $('#lg-email').value.trim();
+    const senha = $('#lg-senha').value;
+    const erroEl = $('#lg-erro');
+    const mostrarErro = (m) => { erroEl.textContent = m; erroEl.hidden = false; };
+
+    erroEl.hidden = true;
+    if (!email || !senha || (modo === 'cadastro' && !nome)) return mostrarErro('Preencha todos os campos.');
+
+    const btn = $('#lg-enviar');
+    btn.disabled = true;
+    try {
+      const cad = modo === 'cadastro';
+      const { data } = await api.post(cad ? '/auth/cadastro' : '/auth/login', cad ? { nome, email, senha } : { email, senha });
+      setToken(data.token);
+      el.remove();
+      router.navigate('/');
+    } catch (err) {
+      mostrarErro(msgErro(err, 'Não foi possível entrar. Tente de novo.'));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#lg-email').focus();
+}
+
 // ---------- ROTAS ----------
 router
-  .on('/', telaHome)
-  .on('/matches', telaPartidas)
-  .on('/financial', telaFinanceiro)
-  .on('/stats', telaStats)
+  .on('/login', telaLogin)
+  .on('/', protegida(telaHome))
+  .on('/matches', protegida(telaPartidas))
+  .on('/financial', protegida(telaFinanceiro))
+  .on('/stats', protegida(telaStats))
   .notFound(() => { appContent.innerHTML = '<h1>Página não encontrada</h1>'; });
 
 carregarEstado();
