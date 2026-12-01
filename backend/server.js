@@ -126,13 +126,20 @@ app.patch('/api/jogadores', async (req, res) => {
   } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
 });
 
-// Presença: marca ou desmarca um jogador
+// Atualiza a presença e/ou as estrelas (nota de 1 a 5) de um jogador
 app.patch('/api/jogadores/:id', async (req, res) => {
   const id = parseInt(req.params.id);
-  if (Number.isNaN(id) || typeof req.body.presente !== 'boolean') return erro(res, 400, 'Dados inválidos');
+  const { presente, nota } = req.body;
+  const data = {};
+  if (typeof presente === 'boolean') data.presente = presente;
+  if (nota !== undefined) {
+    if (!Number.isInteger(nota) || nota < 1 || nota > 5) return erro(res, 400, 'A nota deve ser de 1 a 5');
+    data.nota = nota;
+  }
+  if (Number.isNaN(id) || Object.keys(data).length === 0) return erro(res, 400, 'Dados inválidos');
   try {
-    res.json(await prisma.jogador.update({ where: { id }, data: { presente: req.body.presente } }));
-  } catch (e) { tratar(res, e, 'Erro ao atualizar presença'); }
+    res.json(await prisma.jogador.update({ where: { id }, data }));
+  } catch (e) { tratar(res, e, 'Erro ao atualizar jogador'); }
 });
 
 app.delete('/api/jogadores/:id', async (req, res) => {

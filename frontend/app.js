@@ -85,6 +85,31 @@ function rotacionarTimes(timePerdedor, filaDeEspera, tamanhoIdeal) {
   };
 }
 
+// Estrelas clicáveis (1 a 5) de um jogador
+const estrelasHtml = (j) => [1, 2, 3, 4, 5].map((n) =>
+  `<button type="button" data-acao="nota" data-id="${j.id}" data-nota="${n}" aria-label="${n} estrela${n > 1 ? 's' : ''} para ${esc(j.nome)}" style="background:none; border:none; cursor:pointer; font-size:18px; padding:0 1px; color:${n <= (j.nota || 3) ? '#f5b301' : '#cbd5e1'};">★</button>`
+).join('');
+
+const mediaEstrelas = (time) =>
+  time.length ? (time.reduce((s, j) => s + (j.nota || 3), 0) / time.length).toFixed(1) : '0.0';
+
+// Divide os jogadores em dois times de força parecida: ordena por estrelas,
+// forma duplas (os dois melhores, os dois seguintes...) e sorteia, em cada dupla,
+// quem vai para o Time A e quem vai para o Time B.
+function equilibrarPorEstrelas(jogadores) {
+  const ordenados = embaralharLista(jogadores) // o embaralhamento desempata quem tem a mesma nota
+    .sort((a, b) => (b.nota || 3) - (a.nota || 3));
+  const A = [];
+  const B = [];
+  for (let i = 0; i < ordenados.length; i += 2) {
+    const dupla = [ordenados[i], ordenados[i + 1]].filter(Boolean);
+    if (Math.random() < 0.5) dupla.reverse();
+    A.push(dupla[0]);
+    if (dupla[1]) B.push(dupla[1]);
+  }
+  return [A, B];
+}
+
 async function sortearTimes() {
   try {
     const { data: elenco } = await api.get('/jogadores');
@@ -102,7 +127,8 @@ async function sortearTimes() {
     }
 
     const embaralhada = embaralharLista(listaLinha);
-    ESTADO_PELADA.emQuadra = [embaralhada.slice(0, T), embaralhada.slice(T, T * 2)];
+    // o sorteio decide quem joga e quem espera; entre quem joga, as estrelas equilibram os times
+    ESTADO_PELADA.emQuadra = equilibrarPorEstrelas(embaralhada.slice(0, T * 2));
     ESTADO_PELADA.filaEspera = embaralhada.slice(T * 2); // todo o resto espera, na ordem
     ESTADO_PELADA.goleiros = listaGoleiros;
 
@@ -204,8 +230,8 @@ function telaPartidas() {
         </div>
       </div>
       <table>
-        <thead><tr><th style="text-align:center;">Presente</th><th>Nome do Craque</th><th>Posição</th><th style="text-align:center;">Ação</th></tr></thead>
-        <tbody id="listaJogadores"><tr><td colspan="4" style="text-align:center; color:#888;">Carregando jogadores...</td></tr></tbody>
+        <thead><tr><th style="text-align:center;">Presente</th><th>Nome do Craque</th><th>Posição</th><th>Nível</th><th style="text-align:center;">Ação</th></tr></thead>
+        <tbody id="listaJogadores"><tr><td colspan="5" style="text-align:center; color:#888;">Carregando jogadores...</td></tr></tbody>
       </table>
     </div>
 
@@ -238,17 +264,18 @@ async function carregarPlantel() {
             <td style="text-align:center;"><input type="checkbox" data-acao="presenca" data-id="${j.id}" ${j.presente ? 'checked' : ''}></td>
             <td><strong>${esc(j.nome)}</strong></td>
             <td><span style="background:#e9ecef; padding:4px 8px; border-radius:4px; font-size:12px; color:#555;">${esc(j.posicao)}</span></td>
+            <td style="white-space:nowrap;">${estrelasHtml(j)}</td>
             <td style="text-align:center;">
               <button data-acao="excluir" data-id="${j.id}" style="background:#dc3545; color:#fff; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">Excluir</button>
             </td>
           </tr>`).join('')
-      : '<tr><td colspan="4" style="text-align:center; color:#888;">Nenhum jogador cadastrado.</td></tr>';
+      : '<tr><td colspan="5" style="text-align:center; color:#888;">Nenhum jogador cadastrado.</td></tr>';
     const cont = document.getElementById('contadorPresentes');
     if (cont) cont.textContent = `${jogadores.filter((j) => j.presente).length} de ${jogadores.length}`;
   } catch (err) {
     console.error('Erro ao carregar plantel:', err);
     const tbody = document.getElementById('listaJogadores');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#dc3545;">Não foi possível carregar os jogadores. Tente recarregar a página.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#dc3545;">Não foi possível carregar os jogadores. Tente recarregar a página.</td></tr>';
   }
 }
 
@@ -295,11 +322,12 @@ function renderTimes() {
     const gk = E.goleiros[i];
     const goleiro = gk ? `<li>🧤 <strong>${esc(gk.nome)}</strong> <em style="color:#888; font-size:12px;">(Goleiro)</em></li>` : '';
     const linha = time
-      .map((j) => `<li><strong>${esc(j.nome)}</strong> <em style="color:#888; font-size:12px;">(${esc(j.posicao)})</em></li>`)
+      .map((j) => `<li><strong>${esc(j.nome)}</strong> <em style="color:#888; font-size:12px;">(${esc(j.posicao)})</em> <span style="color:#f5b301; font-size:12px;">${'★'.repeat(j.nota || 3)}</span></li>`)
       .join('');
     return `
       <div style="flex:1; min-width:250px; background:#f9f9f9; padding:15px; border-radius:8px; border:1px solid #ddd;">
         <h3 style="color:#28a745; text-align:center; margin-top:0;">Time ${letra}</h3>
+        <p style="text-align:center; margin:0 0 10px; font-size:13px; color:#6b7280;">Média: ${mediaEstrelas(time)} ★</p>
         <ul style="list-style:none; padding:0; margin-bottom:15px;">${goleiro}${linha}</ul>
         <button data-acao="venceu" data-idx="${i}" style="width:100%; padding:10px; background:#007bff; color:#fff; border:none; border-radius:4px; cursor:pointer;">
           🏆 Time ${letra} venceu
@@ -426,11 +454,12 @@ async function telaStats() {
 appContent.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-acao]');
   if (!btn) return;
-  const { acao, id, idx } = btn.dataset;
+  const { acao, id, idx, nota } = btn.dataset;
   if (acao === 'sortear') sortearTimes();
   else if (acao === 'limpar') limparTimes();
   else if (acao === 'venceu') registrarVitoria(Number(idx));
   else if (acao === 'excluir') removerJogador(Number(id));
+  else if (acao === 'nota') definirNota(Number(id), Number(nota));
   else if (acao === 'todos-presentes') marcarTodos(true);
   else if (acao === 'todos-ausentes') marcarTodos(false);
 });
@@ -447,6 +476,15 @@ appContent.addEventListener('change', async (e) => {
     Swal.fire('Erro', msgErro(err, 'Não foi possível atualizar a presença.'), 'error');
   }
 });
+
+async function definirNota(id, nota) {
+  try {
+    await api.patch('/jogadores/' + id, { nota });
+    carregarPlantel();
+  } catch (err) {
+    Swal.fire('Erro', msgErro(err, 'Não foi possível salvar o nível.'), 'error');
+  }
+}
 
 async function marcarTodos(valor) {
   try {

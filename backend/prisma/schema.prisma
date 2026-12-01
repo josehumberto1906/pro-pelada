@@ -22,6 +22,7 @@ model Jogador {
   nome         String
   posicao      String
   presente     Boolean       @default(true) // presente na pelada de hoje?
+  nota         Int           @default(3)    // nível em estrelas, de 1 a 5
 
   // Um jogador tem vários pagamentos e estatísticas ao longo do tempo
   pagamentos   Pagamento[]

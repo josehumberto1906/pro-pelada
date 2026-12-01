@@ -113,11 +113,13 @@ pro-pelada/
 | Artilharia (ranking de gols e assistências) | Implementado, mas sem tela para registrar gols |
 | Placar da partida (Deve) | Pendente |
 | Login (Deve) | Implementado com e-mail e senha (cadastro, login e sessão por JWT); login com Google e recuperação de senha pendentes |
-| Sorteio por notas dos jogadores (Deveria) | Pendente |
+| Sorteio por notas dos jogadores (Deveria) | Implementado como nível de 1 a 5 estrelas: o sorteio escolhe quem joga e, entre eles, forma times de força parecida |
 | Súmula com autor dos gols (Deveria) | Parcial: a rota `/api/estatisticas` existe, falta a tela |
 | Integração Pix automática (Poderia) | Fora do escopo do MVP |
 
 ## Documentação da Etapa 1
 
 - Protótipo navegável (Figma): (https://www.figma.com/design/tH9yOqHFS1knedYJpQbJMi/Sem-t%C3%ADtulo?node-id=0-1&p=f&t=bVqbFcUkkTvZfsvU-0)
+
+
 - Pesquisa tecnológica, identidade visual, Lean Canvas e funcionalidades: documento "Pró-Pelada: Documentação Completa do Projeto", entregue na Etapa 1.
