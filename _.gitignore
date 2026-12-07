@@ -1,0 +1,18 @@
+# Dependências
+node_modules/
+dist/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Logs e lixo do sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/

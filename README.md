@@ -13,7 +13,8 @@ Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio
 
 | Camada | Tecnologia |
 |---|---|
-| Front-end | HTML, CSS e JavaScript do navegador, com Navigo (rotas SPA), axios, SweetAlert2 e canvas-confetti |
+| Front-end (Etapa 3) | Vue 3 + Vite + Vue Router, com `fetch` nativo; testes com Vitest (`frontend-vue/`) |
+| Front-end anterior (Etapa 2) | HTML, CSS e JavaScript do navegador, com Navigo, axios e SweetAlert2 (`frontend/`, mantido para comparação) |
 | API | Node.js + Express |
 | Banco de dados | PostgreSQL 15, acessado pelo Prisma 5 |
 | Execução | Docker Compose (3 serviços) + nginx servindo o front e repassando `/api/` para a API |
@@ -23,7 +24,7 @@ Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio
 Pré-requisitos: Docker Desktop (ou Docker Engine com Compose).
 
 ```bash
-git clone https://github.com/josehumberto1906/pro-pelada
+git clone <URL-DO-REPOSITORIO>
 cd pro-pelada
 
 # 1. Crie o arquivo de configuração e troque a senha
@@ -35,7 +36,8 @@ docker compose up -d --build
 
 Acesse:
 
-- Aplicação: http://localhost:8080
+- Aplicação (front em Vue): http://localhost:8080
+- Front anterior, para comparação: `docker compose --profile legado up -d frontend_legado` e http://localhost:8081
 - Verificação da API: http://localhost:8080/api/health (deve responder `{"status":"ok"}`)
 
 Para parar: `docker compose down`. Para apagar também os dados do banco: `docker compose down -v`.
@@ -79,7 +81,8 @@ Erros seguem o formato `{ "erro": "mensagem" }`, com status 400 (dados inválido
 ```
 pro-pelada/
 ├─ backend/            # API Express + Prisma (Dockerfile, prisma/schema.prisma, server.js)
-├─ frontend/           # index.html, style.css, app.js
+├─ frontend-vue/       # front atual em Vue 3 (Etapa 3), com Dockerfile próprio
+├─ frontend/           # front anterior em JavaScript puro (Etapa 2), só para comparação
 ├─ nginx.conf          # serve o front e faz proxy de /api/ para a API
 ├─ compose.yaml
 ├─ .env.example
@@ -88,6 +91,7 @@ pro-pelada/
 
 ## Decisões técnicas
 
+- **Front em Vue 3 (Etapa 3):** a API não mudou; só a interface foi refeita, com componentes reutilizáveis, rotas navegáveis, formulários com validação, estados de carregamento, erro e vazio, layout responsivo e navegação por teclado. Detalhes e comparação com o front anterior em `frontend-vue/README.md`.
 - **Front sem framework (Etapa 2):** o DOM, os eventos e o HTTP ficam visíveis. A navegação usa Navigo, e o estado do sorteio fica em um único objeto, salvo no `localStorage` para sobreviver a um F5.
 - **nginx como porta única:** o front chama caminhos relativos (`/api/...`), então não é preciso CORS e só a porta 8080 é publicada.
 - **PostgreSQL com volume Docker:** os dados sobrevivem a reinícios dos contêineres.
@@ -119,7 +123,5 @@ pro-pelada/
 
 ## Documentação da Etapa 1
 
-- Protótipo navegável (Figma): (https://www.figma.com/design/tH9yOqHFS1knedYJpQbJMi/Sem-t%C3%ADtulo?node-id=0-1&p=f&t=bVqbFcUkkTvZfsvU-0)
-
-
+- Protótipo navegável (Figma): `<COLE AQUI O LINK DO FIGMA>`
 - Pesquisa tecnológica, identidade visual, Lean Canvas e funcionalidades: documento "Pró-Pelada: Documentação Completa do Projeto", entregue na Etapa 1.

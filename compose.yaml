@@ -38,12 +38,26 @@ services:
       start_period: 15s
     # A porta 3000 não é publicada: o nginx repassa /api/ para este serviço.
 
+  # Front novo (Vue 3): construído a partir de ./frontend-vue e servido pelo nginx
   propelada_frontend:
-    image: nginx:alpine
+    build: ./frontend-vue
     container_name: propelada_frontend
     restart: unless-stopped
     ports:
       - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Front anterior (HTML, CSS e JavaScript puro), mantido para comparação no relatório.
+  # Não sobe por padrão. Para ligar:  docker compose --profile legado up -d frontend_legado
+  # e abrir http://localhost:8081
+  frontend_legado:
+    image: nginx:alpine
+    container_name: propelada_frontend_legado
+    profiles: ["legado"]
+    ports:
+      - "8081:80"
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
