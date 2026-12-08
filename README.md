@@ -125,3 +125,9 @@ pro-pelada/
 
 - Protótipo navegável (Figma): `<COLE AQUI O LINK DO FIGMA>`
 - Pesquisa tecnológica, identidade visual, Lean Canvas e funcionalidades: documento "Pró-Pelada: Documentação Completa do Projeto", entregue na Etapa 1.
+
+## Arquitetura e segurança (Etapa 4)
+
+A API é organizada em vertical slices (`backend/src/features/`, um por caso de uso). Detalhes e diagrama em [`docs/arquitetura.md`](docs/arquitetura.md). As ameaças consideradas, os controles aplicados, como verificá-los e os riscos que continuam estão em [`docs/seguranca.md`](docs/seguranca.md).
+
+Testes: `docker compose exec api npm test` (API, 61 testes) e `npm test` em `frontend-vue/` (18 testes).
