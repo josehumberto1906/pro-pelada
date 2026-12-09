@@ -77,10 +77,10 @@ Cada slice tem:
 
 ## Testes
 
-`npm test` (dentro de `backend/`, ou `docker compose exec api npm test`) roda 61 testes com o executor nativo do Node (`node --test`):
+`npm test` (dentro de `backend/`, ou `docker compose exec api npm test`) roda 87 testes com o executor nativo do Node (`node --test`):
 
 - `src/seguranca.test.js`: a API inteira (acesso indevido, cadastro e login, limites, validação, erros e cabeçalhos);
 - `src/config.test.js`: a validação das variáveis de ambiente;
-- `src/features/*/handler.test.js`: regras dos slices `entrar`, `cadastrar-usuario` e `atualizar-jogador`.
+- `src/features/*/handler.test.js`: a regra e o schema de cada um dos 15 slices.
 
 No front, `npm test` em `frontend-vue/` roda os outros 18 (lógica do sorteio e renderização dos componentes).
