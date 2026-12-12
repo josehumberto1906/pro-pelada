@@ -24,7 +24,7 @@ Aplicativo web para organizar a pelada da semana: cadastro de jogadores, sorteio
 Pré-requisitos: Docker Desktop (ou Docker Engine com Compose).
 
 ```bash
-git clone <URL-DO-REPOSITORIO>
+git clone https://github.com/josehumberto1906/pro-pelada
 cd pro-pelada
 
 # 1. Crie o arquivo de configuração e troque a senha
@@ -123,7 +123,7 @@ pro-pelada/
 
 ## Documentação da Etapa 1
 
-- Protótipo navegável (Figma): `<COLE AQUI O LINK DO FIGMA>`
+- Protótipo navegável (Figma): (https://www.figma.com/proto/tH9yOqHFS1knedYJpQbJMi/Sem-t%C3%ADtulo?node-id=2-2&t=I9PzAuFKQJmPvgnr-1)
 - Pesquisa tecnológica, identidade visual, Lean Canvas e funcionalidades: documento "Pró-Pelada: Documentação Completa do Projeto", entregue na Etapa 1.
 
 ## Arquitetura e segurança (Etapa 4)
